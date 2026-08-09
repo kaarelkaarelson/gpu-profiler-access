@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology — gpu-profiler-access</title>
+<meta name="description" content="How gpu-profiler-access tests whether ncu / Nsight Compute counter access works on a GPU rental provider: the exact quick-check runbook, the ERR_NVGPUCTRPERM explainer, and the modprobe fix.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <nav class="topnav">
+    <a href="index.html" class="brand">gpu-profiler-access</a>
+    <div class="topnav-links">
+      <a href="methodology.html">Methodology</a>
+      <a href="changelog.html">Changelog</a>
+    </div>
+  </nav>
+
+  <div class="card">
+    <header class="card-header">
+      <h1>Methodology</h1>
+      <p class="subtitle">The exact runbook behind every row. Reproducible and falsifiable — if you get a different result, tell us.</p>
+    </header>
+
+    <section class="about" style="margin-top:24px;">
+      <h2>What "ncu" means here</h2>
+      <p><a href="https://developer.nvidia.com/nsight-compute" target="_blank" rel="noopener">NVIDIA Nsight Compute</a> (<code>ncu</code>) is NVIDIA's official kernel-level GPU profiler — the tool that reads hardware performance counters (SM occupancy, memory throughput, launch statistics, etc.). It's distinct from <code>nvidia-smi</code> (basic utilization monitoring, rarely restricted) and from throughput benchmarks (which measure wall-clock speed but tell you nothing about <em>why</em> a kernel is slow).</p>
+
+      <h2>The <code>ERR_NVGPUCTRPERM</code> error</h2>
+      <p>By default, NVIDIA drivers (since a 2018 security fix) restrict GPU performance-counter access to admin/root users. A non-root <code>ncu</code> invocation on a locked-down box fails with:</p>
+      <p><code>==ERROR== ERR_NVGPUCTRPERM - The user does not have permission to access NVIDIA GPU Performance Counters on the target device.</code></p>
+      <p>Whether this is fixable depends entirely on what layer is enforcing it:</p>
+      <ul>
+        <li><strong>Fixable (One-line fix)</strong> — the restriction is the standard driver default, and you have root on a passthrough/bare-metal box. One config change plus a reboot unlocks it for every user, permanently.</li>
+        <li><strong>Not fixable (Blocked)</strong> — the provider's virtualization layer (vGPU/GRID slicing, or a container runtime without <code>CAP_SYS_ADMIN</code>) blocks it structurally. No amount of in-guest configuration changes this; it would need the vendor to change their infrastructure.</li>
+      </ul>
+
+      <h2>The one-line fix</h2>
+      <p>Where root can self-unlock, this is the standard, NVIDIA-documented method:</p>
+      <p><code>echo 'options nvidia NVreg_RestrictProfilingToAdminUsers=0' | sudo tee /etc/modprobe.d/ncu-permissions.conf<br>sudo update-initramfs -u<br>sudo reboot</code></p>
+      <p>After reboot, verify: <code>cat /proc/driver/nvidia/params | grep -i RmProfilingAdminOnly</code> should print <code>0</code>. Some providers (Nebius, confirmed) ship this pre-applied in their default image — no fix needed at all.</p>
+
+      <h2>Before testing: what architecture research can and can't tell you</h2>
+      <p>Isolation type and root access can <strong>guarantee</strong> a block (vGPU slicing, a container without <code>CAP_SYS_ADMIN</code>, MIG) — those rows can be classified from research alone, with the rule as the receipt. But no combination of architecture facts guarantees a <strong>working</strong> row. "Metal / Passthru + root access" gets you to "expected to work, ~95%, unverified" at best — never straight to ✅ Works. Only a real test does that. Full reasoning and the flowchart this project classifies rows against: <a href="https://github.com/kaarelkaarelson/gpu-profiler-access/blob/main/DECISION_MODEL.md" target="_blank" rel="noopener">DECISION_MODEL.md</a> in the repo.</p>
+
+      <h2>Quick-check runbook (~15 min, ~$2 per provider)</h2>
+      <ol>
+        <li>Provision the cheapest single-GPU instance, default image. Log: SKU, region, price, driver/CUDA versions, and time-from-signup-to-billable if it's notable.</li>
+        <li><code>which ncu || ls /usr/local/cuda*/bin/ncu</code> — install standalone Nsight Compute if absent, and log that fact (it's a real friction data point).</li>
+        <li>Compile a trivial <code>vector_add.cu</code>; run <code>ncu --set basic ./vector_add</code> as a <strong>non-root</strong> user. Record the verbatim outcome.</li>
+        <li>If <code>ERR_NVGPUCTRPERM</code>: try <code>sudo ncu ...</code> (does sudo alone suffice?). Then apply the modprobe fix above and reboot; retest. Record exactly which step unlocked it → verdict "One-line fix," with the exact path documented.</li>
+        <li>If a non-standard error, or the vendor has stated the block is structural: stop immediately. Verdict "Blocked," with the verbatim receipt.</li>
+        <li><code>script -t</code> the whole session. The row is written directly from this log, same day.</li>
+      </ol>
+      <p>Optional, $0, worth doing whenever convenient: <code>sudo nvidia-smi -lgc &lt;value&gt;</code> — does clock control also work? This is what separates a plain "counters only" row from "counters + clock/power control" (so far, only Nebius clears this bar).</p>
+
+      <h2>Evidence tiers</h2>
+      <ul>
+        <li><strong>T1 — Verified by us.</strong> A dated test log from this exact runbook.</li>
+        <li><strong>T2 — Vendor-confirmed.</strong> A staff statement or official documentation, not our own test.</li>
+        <li><strong>T3 — First-hand community report.</strong> A verbatim quote from someone who actually ran it, found in a forum/GitHub/blog.</li>
+        <li><strong>T4 — Consensus or suggestion.</strong> No first-hand evidence found either way; explicitly labeled unconfirmed, never presented as settled.</li>
+      </ul>
+      <p>Every row is exactly one of these — never a blend, never upgraded without new evidence.</p>
+    </section>
+  </div>
+
+  <footer class="site-footer">
+    <p><a href="index.html">← Back to the matrix</a></p>
+  </footer>
+
+</div>
+</body>
+</html>

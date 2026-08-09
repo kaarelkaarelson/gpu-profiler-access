@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gpu-profiler-access — Where does ncu actually work?</title>
+<meta name="description" content="A tested, evidence-tiered matrix of which GPU rental providers actually allow NVIDIA Nsight Compute (ncu) / hardware performance-counter profiling. Every row has a receipt.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <nav class="topnav">
+    <a href="index.html" class="brand">gpu-profiler-access</a>
+    <div class="topnav-links">
+      <a href="methodology.html">Methodology</a>
+      <a href="changelog.html">Changelog</a>
+    </div>
+  </nav>
+
+  <div class="card">
+    <header class="card-header">
+      <h1>Where does ncu actually work?</h1>
+      <p class="subtitle">GPU rental providers, classified by hardware profiler support. Updated <span id="updated-date">Aug 2026</span>.</p>
+    </header>
+
+    <div class="table-wrap">
+      <table id="matrix">
+        <thead>
+          <tr>
+            <th data-sort="vendor">Vendor</th>
+            <th data-sort="ncu" class="active-sort">NCU</th>
+            <th data-sort="tierLabel">Tier</th>
+            <th data-sort="chip">Chip</th>
+            <th data-sort="isolation">Isolation</th>
+            <th data-sort="root">Root</th>
+            <th data-sort="price" class="col-price">$/hr</th>
+          </tr>
+        </thead>
+        <tbody id="matrix-body">
+          <!-- rendered by app.js -->
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="legend">
+      Works = out of the box · One-line fix = root can unlock (modprobe + reboot) · Blocked = structural · Unknown = no evidence found
+    </footer>
+  </div>
+
+  <section class="about">
+    <h2>Method</h2>
+    <p>We rent the box and run <code>ncu</code>. Every row has a receipt — a verbatim error, a vendor statement, or our own dated test log. See the <a href="methodology.html">methodology</a> for the exact quick-check runbook. No hearsay presented as fact: rows without first-hand evidence are marked <strong>Unknown</strong>, not guessed.</p>
+  </section>
+
+  <section class="request">
+    <h2>Know a provider we should test?</h2>
+    <p>Tell us which one, and — if you've tried it yourself — what happened. Each request is a logged demand signal for what to verify next.</p>
+    <!-- Placeholder address — see README "Known gaps" for the plan to replace this with a logged form/GitHub-issue flow. -->
+    <a class="request-link" href="mailto:hello@example.com?subject=Request%20a%20vendor%20check&amp;body=Provider%20name%3A%0AWhat%20I%20tried%20(optional)%3A%0AResult%20(optional)%3A">Request a vendor →</a>
+  </section>
+
+  <footer class="site-footer">
+    <p>gpu-profiler-access is a neutral community resource. No vendor branding, no monetization, no product pitch — just receipts.</p>
+  </footer>
+
+</div>
+
+<div id="expand-overlay" class="expand-overlay" hidden>
+  <div id="expand-card" class="expand-card"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
